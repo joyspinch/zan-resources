@@ -141,7 +141,7 @@ public class ResourcePackWriter {
         }
         if (!writeOk) {
             if (File.Exists(tmpPath)) {
-                try { File.Delete(tmpPath); } catch (Exception _ex) { }
+                try { File.Delete(tmpPath); } catch (Exception _ex) { /* best-effort: ignore temp/backup cleanup failure */ }
             }
             return false;
         }
@@ -150,7 +150,7 @@ public class ResourcePackWriter {
             return true;
         } catch (Exception _ex) {
             if (File.Exists(tmpPath)) {
-                try { File.Delete(tmpPath); } catch (Exception _del) { }
+                try { File.Delete(tmpPath); } catch (Exception _del) { /* best-effort: ignore temp/backup cleanup failure */ }
             }
             return false;
         }
