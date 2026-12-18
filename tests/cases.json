@@ -1,0 +1,12 @@
+{
+  "resources_image_hardening": {
+    "arc": true,
+    "out": "tests/conformance/resources_image_hardening.out",
+    "src": "tests/conformance/resources_image_hardening.zan"
+  },
+  "respack_roundtrip": {
+    "arc": true,
+    "out": "tests/conformance/respack_roundtrip.out",
+    "src": "tests/conformance/respack_roundtrip.zan"
+  }
+}
