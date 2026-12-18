@@ -4,6 +4,7 @@ version = "1.0.0"
 description = "Resource packs for Zan: build and read bundled asset packs (ResourcePack/ResourcePackWriter) — pure Zan, no native dependencies"
 author = "Zan Team"
 license = "MIT"
+capabilities = ["File", "Native"]
 
 [dependencies]
-Zan.Security = "^1.0.0"
+Zan.Security = { version = "^1.0.0", source = "github:joyspinch/zan-security#main" }
