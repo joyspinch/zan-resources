@@ -83,11 +83,11 @@ public class ResourcePackWriter {
             if (iv == null) { return false; }
 
             int rec = 4 + 61 * i;
-            NativeMemory.Copy((nint)idx + (nint)rec, (nint)nh, 16);
+            Buffer.BlockCopy(nh, 0, idx, rec, 16);
             ResourcePack.StoreBE64Long(idx, rec + 16, off);
             ResourcePack.StoreBE64Long(idx, rec + 24, (long)entry.len);
             idx[rec + 32] = 0;  // 标志位（bit0 保留给压缩）
-            NativeMemory.Copy((nint)idx + (nint)(rec + 33), (nint)iv, 12);
+            Buffer.BlockCopy(iv, 0, idx, rec + 33, 12);
 
             byte[] ek = ResourcePack.entryKey(masterKey, packId, nh);
             if (ek == null) { return false; }
@@ -96,7 +96,7 @@ public class ResourcePackWriter {
             byte[] ct = AesGcm.Encrypt(ek, 32, iv, nh, 16, entryData, entry.len, tag);
             if (ct == null || ct.Length < entry.len) { return false; }
             cts.Add(ct);
-            NativeMemory.Copy((nint)idx + (nint)(rec + 45), (nint)tag, 16);
+            Buffer.BlockCopy(tag, 0, idx, rec + 45, 16);
             off = off + (long)entry.len;
         }
 
@@ -110,8 +110,8 @@ public class ResourcePackWriter {
 
         byte[] hdr = new byte[57];
         ResourcePack.writeMagic(hdr);
-        NativeMemory.Copy((nint)hdr + (nint)5, (nint)packId, 16);
-        NativeMemory.Copy((nint)hdr + (nint)21, (nint)idxIv, 12);
+        Buffer.BlockCopy(packId, 0, hdr, 5, 16);
+        Buffer.BlockCopy(idxIv, 0, hdr, 21, 12);
         ResourcePack.storeBE32(hdr, 49, idxLen);
         ResourcePack.storeBE32(hdr, 53, sigLen);
 
@@ -120,7 +120,7 @@ public class ResourcePackWriter {
         byte[] idxTag = new byte[16];
         byte[] idxCt = AesGcm.Encrypt(ik, 32, idxIv, hdr, 21, idx, idxLen, idxTag);
         if (idxCt == null || idxCt.Length < idxLen) { return false; }
-        NativeMemory.Copy((nint)hdr + (nint)33, (nint)idxTag, 16);
+        Buffer.BlockCopy(idxTag, 0, hdr, 33, 16);
 
         string tmpPath = path + ".tmp." + Hex.Encode(packId, 8);
         bool writeOk = false;
