@@ -119,7 +119,13 @@ public class ResourcePack {
         if (err == null || err.Count == 0) { return null; }
         err[0] = 1;
         if (path == null || masterKey == null || masterKey.Length < 32) { return null; }
-        long fsz = File.GetSize64(path);
+        if (!File.Exists(path)) { return null; }
+        long fsz = 0L;
+        try {
+            fsz = File.GetSize64(path);
+        } catch (Exception _) {
+            return null;
+        }
         if (fsz < 57L) { return null; }
         byte[] hdr = null;
         try {
