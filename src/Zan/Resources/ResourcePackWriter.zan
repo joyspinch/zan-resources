@@ -41,8 +41,8 @@ public class ResourcePackWriter {
         long idxLenL = 4L + 61L * (long)count;
         if (count < 0 || idxLenL > 2147483647L) { return false; }
         int sigLen = 0;
-        byte[] nBuf = null;
-        byte[] dBuf = null;
+        byte[]? nBuf = null;
+        byte[]? dBuf = null;
         if (nHex != null || dHex != null) {
             if (nHex == null || dHex == null || (nHex.Length & 1) != 0 || (dHex.Length & 1) != 0) {
                 return false;
@@ -57,8 +57,8 @@ public class ResourcePackWriter {
             }
         }
 
-        byte[] packId = RandomNumberGenerator.GetBytes(16);
-        byte[] idxIv = RandomNumberGenerator.GetBytes(12);
+        byte[]? packId = RandomNumberGenerator.GetBytes(16);
+        byte[]? idxIv = RandomNumberGenerator.GetBytes(12);
         if (packId == null || idxIv == null) { return false; }
 
         int idxLen = (int)idxLenL;
@@ -76,10 +76,10 @@ public class ResourcePackWriter {
             if (entry == null || entry.name == null || entry.len < 0) { return false; }
             if (entry.len > 0 && (entry.data == null || entry.data.Length < entry.len)) { return false; }
             if (off + (long)entry.len > 2147483647L) { return false; }
-            byte[] nh = ResourcePack.nameHash(entry.name);
+            byte[]? nh = ResourcePack.nameHash(entry.name);
             string hk = Hex.Encode(nh, 16);
             if (!seenNames.Add(hk)) { return false; }
-            byte[] iv = RandomNumberGenerator.GetBytes(12);
+            byte[]? iv = RandomNumberGenerator.GetBytes(12);
             if (iv == null) { return false; }
 
             int rec = 4 + 61 * i;
@@ -89,11 +89,11 @@ public class ResourcePackWriter {
             idx[rec + 32] = 0;  // 标志位（bit0 保留给压缩）
             Buffer.BlockCopy(iv, 0, idx, rec + 33, 12);
 
-            byte[] ek = ResourcePack.entryKey(masterKey, packId, nh);
+            byte[]? ek = ResourcePack.entryKey(masterKey, packId, nh);
             if (ek == null) { return false; }
             byte[] tag = new byte[16];
             string entryData = entry.data != null ? entry.data : "";
-            byte[] ct = AesGcm.Encrypt(ek, 32, iv, nh, 16, entryData, entry.len, tag);
+            byte[]? ct = AesGcm.Encrypt(ek, 32, iv, nh, 16, entryData, entry.len, tag);
             if (ct == null || ct.Length < entry.len) { return false; }
             cts.Add(ct);
             Buffer.BlockCopy(tag, 0, idx, rec + 45, 16);
@@ -101,7 +101,7 @@ public class ResourcePackWriter {
         }
 
         // 先对明文 index 签名，再加密。
-        byte[] sig = null;
+        byte[]? sig = null;
         if (sigLen > 0) {
             int dLen = dHex.Length / 2;
             sig = Rsa.SignPkcs1Sha256(idx, idxLen, nBuf, sigLen, dBuf, dLen);
@@ -115,10 +115,10 @@ public class ResourcePackWriter {
         ResourcePack.storeBE32(hdr, 49, idxLen);
         ResourcePack.storeBE32(hdr, 53, sigLen);
 
-        byte[] ik = ResourcePack.indexKey(masterKey, packId);
+        byte[]? ik = ResourcePack.indexKey(masterKey, packId);
         if (ik == null) { return false; }
         byte[] idxTag = new byte[16];
-        byte[] idxCt = AesGcm.Encrypt(ik, 32, idxIv, hdr, 21, idx, idxLen, idxTag);
+        byte[]? idxCt = AesGcm.Encrypt(ik, 32, idxIv, hdr, 21, idx, idxLen, idxTag);
         if (idxCt == null || idxCt.Length < idxLen) { return false; }
         Buffer.BlockCopy(idxTag, 0, hdr, 33, 16);
 

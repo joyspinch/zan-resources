@@ -9,12 +9,12 @@ namespace Zan.Resources;
 // Read() 会重新派生每条目密钥，并通过 GCM tag 拒绝
 // 被篡改的负载。
 public class ResourcePack {
-    public string path;
-    public string masterKey;
-    public byte[] packId;
+    public string path = "";
+    public string masterKey = "";
+    public byte[] packId = new byte[0];
     public int count;
-    public List<PackIndexEntry> index;
-    private Dictionary<string, int> indexMap;
+    public List<PackIndexEntry> index = new List<PackIndexEntry>();
+    private Dictionary<string, int> indexMap = new Dictionary<string, int>();
 
     // ---- 共享辅助（writer 同样使用）----
 
@@ -78,7 +78,7 @@ public class ResourcePack {
 
     // 条目名的截断 SHA-256（16 字节）。pack 中只存
     // 这个哈希，因此无法从文件列出条目名。
-    internal static byte[] nameHash(string name) {
+    internal static byte[]? nameHash(string name) {
         if (name == null) { name = ""; }
         byte[] h = Sha256.Hash(name, name.Length);
         byte[] t = new byte[17];
@@ -87,14 +87,14 @@ public class ResourcePack {
     }
 
     // index 加密密钥：HKDF(salt=packId, ikm=masterKey, info="ZRIX")，32 字节。
-    internal static byte[] indexKey(string masterKey, byte[] packId) {
+    internal static byte[]? indexKey(string masterKey, byte[] packId) {
         if (masterKey == null || masterKey.Length < 32 || packId == null || packId.Length < 16) { return null; }
         return Hkdf.Derive(packId, 16, masterKey, 32, "ZRIX", 4, 32);
     }
 
     // 条目密钥：HKDF(salt=packId, ikm=masterKey, info="ZREN"+名称哈希)，
     // 32 字节；每条目独立，单个条目密钥泄露不波及其他条目。
-    internal static byte[] entryKey(string masterKey, byte[] packId, byte[] nh) {
+    internal static byte[]? entryKey(string masterKey, byte[] packId, byte[]? nh) {
         if (masterKey == null || masterKey.Length < 32 || packId == null || packId.Length < 16 || nh == null || nh.Length < 16) { return null; }
         byte[] info = new byte[21];
         info[0] = 90; info[1] = 82; info[2] = 69; info[3] = 78;  // "ZREN"
@@ -104,7 +104,7 @@ public class ResourcePack {
 
     // 由两份 XOR 分片重组密钥，使真实密钥永不
     // 以单一字面量出现在二进制中。
-    public static byte[] MixKey(string a, string b, int len) {
+    public static byte[]? MixKey(string a, string b, int len) {
         if (a == null || b == null || len < 0 || a.Length < len || b.Length < len) { return null; }
         byte[] k = new byte[len + 1];
         for (int i = 0; i < len; i = i + 1) { k[i] = (byte)((a[i] & 255) ^ (b[i] & 255)); }
@@ -115,7 +115,7 @@ public class ResourcePack {
     // 与 <paramref name="eHex"/> 是 RSA 公钥模数/指数（十六进制），
     // 用于校验 index 签名；两参数均传 null 则接受未签名的 pack。
     // <paramref name="err"/>[0]：0 正常，1 IO/magic 错误，2 认证失败，3 签名错误。
-    public static ResourcePack Open(string path, string masterKey, string nHex, string eHex, List<int> err) {
+    public static ResourcePack? Open(string path, string masterKey, string nHex, string eHex, List<int> err) {
         if (err == null || err.Count == 0) { return null; }
         err[0] = 1;
         if (path == null || masterKey == null || masterKey.Length < 32) { return null; }
@@ -127,7 +127,7 @@ public class ResourcePack {
             return null;
         }
         if (fsz < 57L) { return null; }
-        byte[] hdr = null;
+        byte[]? hdr = null;
         try {
             hdr = File.ReadBytes(path, 0, 57);
         } catch (Exception _) {
@@ -148,20 +148,20 @@ public class ResourcePack {
         for (int i = 0; i < 12; i = i + 1) { idxIv[i] = hdr[21 + i]; }
         for (int i = 0; i < 16; i = i + 1) { idxTag[i] = hdr[33 + i]; }
 
-        byte[] idxCt = null;
+        byte[]? idxCt = null;
         try {
             idxCt = File.ReadBytes(path, 57, idxLen);
         } catch (Exception _) {
             return null;
         }
         if (idxCt == null || idxCt.Length < idxLen) { return null; }
-        byte[] ik = indexKey(masterKey, packId);
+        byte[]? ik = indexKey(masterKey, packId);
         if (ik == null) {
             err[0] = 2;
             return null;
         }
         List<int> ok = new List<int>(); ok.Add(0);
-        byte[] idx = AesGcm.Decrypt(ik, 32, idxIv, hdr, 21, idxCt, idxLen, idxTag, ok);
+        byte[]? idx = AesGcm.Decrypt(ik, 32, idxIv, hdr, 21, idxCt, idxLen, idxTag, ok);
         if (ok[0] == 0 || idx == null || idx.Length < idxLen) {
             err[0] = 2;
             return null;
@@ -174,7 +174,7 @@ public class ResourcePack {
                 int eLen = eHex.Length / 2;
                 if (sigLen > 0 && k > 0 && eLen > 0 && sigLen == k
                     && (nHex.Length & 1) == 0 && (eHex.Length & 1) == 0) {
-                    byte[] sig = null;
+                    byte[]? sig = null;
                     try {
                         sig = File.ReadBytes(path, 57 + idxLen, sigLen);
                     } catch (Exception _) {
@@ -245,7 +245,7 @@ public class ResourcePack {
     // 按名称哈希 O(1) 查找条目下标（命中后再逐字节比对 16 字节哈希），未找到返回 -1。
     private int FindIndex(string name) {
         if (name == null) { return -1; }
-        byte[] nh = nameHash(name);
+        byte[]? nh = nameHash(name);
         if (this.indexMap != null) {
             int idx;
             if (this.indexMap.TryGetValue(Hex.Encode(nh, 16), out idx)) {
@@ -279,24 +279,24 @@ public class ResourcePack {
     // 返回明文并设置 <paramref name="outLen"/>[0]；
     // 若名称未知或数据认证失败，
     // 则返回 null（outLen 为 -1）。
-    public byte[] Read(string name, List<int> outLen) {
+    public byte[]? Read(string name, List<int> outLen) {
         if (outLen == null || outLen.Count == 0) { return null; }
         outLen[0] = -1;
         int i = this.FindIndex(name);
         if (i < 0) { return null; }
         PackIndexEntry e = this.index[i];
         int sz = e.size;
-        byte[] ct = null;
+        byte[]? ct = null;
         try {
             ct = File.ReadBytes(this.path, e.off, sz);
         } catch (Exception _) {
             return null;
         }
         if (ct == null || ct.Length < sz) { return null; }
-        byte[] ek = entryKey(this.masterKey, this.packId, e.hash);
+        byte[]? ek = entryKey(this.masterKey, this.packId, e.hash);
         if (ek == null) { return null; }
         List<int> ok = new List<int>(); ok.Add(0);
-        byte[] pt = AesGcm.Decrypt(ek, 32, e.iv, e.hash, 16, ct, sz, e.tag, ok);
+        byte[]? pt = AesGcm.Decrypt(ek, 32, e.iv, e.hash, 16, ct, sz, e.tag, ok);
         if (ok[0] == 0 || pt == null || pt.Length < sz) { return null; }
         outLen[0] = sz;
         return pt;
